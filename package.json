@@ -1,0 +1,19 @@
+{
+  "name": "banking-portal-demo",
+  "version": "1.0.0",
+  "description": "Demo online banking portal API used for Cortex Cloud code-to-cloud and reachability demos. Intentionally pinned to outdated dependencies.",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js" },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "axios": "0.21.1",
+    "ejs": "3.1.6",
+    "express": "4.17.1",
+    "jsonwebtoken": "8.5.1",
+    "lodash": "4.17.20",
+    "minimist": "1.2.5",
+    "moment": "2.29.1",
+    "node-forge": "0.10.0"
+  }
+}

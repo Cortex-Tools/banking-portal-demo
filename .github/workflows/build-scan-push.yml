@@ -1,0 +1,50 @@
+name: Build, scan and publish
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/cortex-tools/banking-portal-demo
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+
+      - name: Install Cortex CLI
+        if: ${{ env.CORTEX_API_KEY != '' }}
+        env:
+          CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap paloaltonetworks/cortexcli
+          brew install cortexcli
+          echo "$(brew --prefix)/bin" >> $GITHUB_PATH
+
+      - name: Cortex image scan (soft fail)
+        if: ${{ env.CORTEX_API_KEY != '' }}
+        env:
+          CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
+          CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
+          CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
+        run: cortexcli image scan $IMAGE:${{ github.sha }} --soft-fail
+
+      - name: Push to GitHub Container Registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
