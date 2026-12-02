@@ -53,7 +53,9 @@ jobs:
         run: |
           cortexcli --help 2>&1 | sed -n '/Global Options/,$p' | head -5
           cortexcli image scan $IMAGE:${{ github.sha }} --timeout 300 || true
-          for f in ~/.cortexcli/cortexcli-log/*; do echo "== $f"; tail -80 "$f"; done
+          grep -h -E "stderr|Module run failed|Signature for" ~/.cortexcli/cortexcli-log/*.log | sed -E "s/.*\"message\":\"//" | fold -w 180
+          ldd ~/.cortexcli/CWP/cwp.so 2>&1 | grep -i "not found" || true
+          file ~/.cortexcli/CWP/cwp.so
           find ~/.cortexcli /tmp -maxdepth 3 -newer $GITHUB_WORKSPACE/package.json -type f 2>/dev/null | head -30
 
       - name: Cortex image scan (soft fail)
