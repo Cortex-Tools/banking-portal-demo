@@ -7,10 +7,10 @@ on:
 
 permissions:
   contents: read
-  packages: write
+  id-token: write   # keyless auth to GCP (Workload Identity Federation)
 
 env:
-  IMAGE: ghcr.io/cortex-tools/banking-portal-demo
+  IMAGE: europe-west9-docker.pkg.dev/prod-9qqhpm/banking-portal/banking-portal-demo
 
 jobs:
   build:
@@ -43,8 +43,14 @@ jobs:
           CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
         run: cortexcli image scan $IMAGE:${{ github.sha }} --soft-fail
 
-      - name: Push to GitHub Container Registry
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/234882884042/locations/global/workloadIdentityPools/github/providers/cortex-tools
+          service_account: bpd-ci-pusher@prod-9qqhpm.iam.gserviceaccount.com
+
+      - name: Push to Artifact Registry
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          gcloud auth configure-docker europe-west9-docker.pkg.dev --quiet
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
