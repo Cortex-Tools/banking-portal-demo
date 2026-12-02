@@ -26,12 +26,9 @@ jobs:
             --label org.opencontainers.image.revision=${{ github.sha }} \
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
 
-      - name: Set up Java (required by the Cortex CLI CWP scanner)
+      - name: Install Hyperscan (libhs.so.5, required by the Cortex CLI image scanner)
         if: env.HAS_CORTEX_KEY == 'true'
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libhyperscan5
 
       - name: Install Cortex CLI
         if: env.HAS_CORTEX_KEY == 'true'
@@ -43,21 +40,6 @@ jobs:
           brew install cortexcli
           echo "$(brew --prefix)/bin" >> $GITHUB_PATH
 
-      - name: Cortex CLI diagnostics
-        if: env.HAS_CORTEX_KEY == 'true'
-        continue-on-error: true
-        env:
-          CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
-          CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
-          CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
-        run: |
-          cortexcli --help 2>&1 | sed -n '/Global Options/,$p' | head -5
-          cortexcli image scan $IMAGE:${{ github.sha }} --timeout 300 || true
-          grep -h -E "stderr|Module run failed|Signature for" ~/.cortexcli/cortexcli-log/*.log | sed -E "s/.*\"message\":\"//" | fold -w 180
-          ldd ~/.cortexcli/CWP/cwp.so 2>&1 | grep -i "not found" || true
-          file ~/.cortexcli/CWP/cwp.so
-          find ~/.cortexcli /tmp -maxdepth 3 -newer $GITHUB_WORKSPACE/package.json -type f 2>/dev/null | head -30
-
       - name: Cortex image scan (soft fail)
         if: env.HAS_CORTEX_KEY == 'true'
         continue-on-error: true
@@ -65,7 +47,7 @@ jobs:
           CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
           CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
           CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
-        run: cortexcli image scan $IMAGE:${{ github.sha }} --soft-fail
+        run: cortexcli image scan $IMAGE:${{ github.sha }} --timeout 300
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
