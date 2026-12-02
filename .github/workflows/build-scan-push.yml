@@ -51,11 +51,10 @@ jobs:
           CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
           CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
         run: |
-          cortexcli --version || true
-          cortexcli --help 2>&1 | head -40 || true
-          cortexcli image scan --help 2>&1 | head -60 || true
-          ls -la ~/.cortexcli ~/.cortex* /tmp/cortex* 2>/dev/null | head -40 || true
-          cortexcli image scan $IMAGE:${{ github.sha }} --soft-fail --log-level debug 2>&1 | tail -60 || true
+          cortexcli --help 2>&1 | sed -n '/Global Options/,$p' | head -5
+          cortexcli image scan $IMAGE:${{ github.sha }} --timeout 300 || true
+          for f in ~/.cortexcli/cortexcli-log/*; do echo "== $f"; tail -80 "$f"; done
+          find ~/.cortexcli /tmp -maxdepth 3 -newer $GITHUB_WORKSPACE/package.json -type f 2>/dev/null | head -30
 
       - name: Cortex image scan (soft fail)
         if: env.HAS_CORTEX_KEY == 'true'
