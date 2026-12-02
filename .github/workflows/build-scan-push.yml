@@ -11,6 +11,7 @@ permissions:
 
 env:
   IMAGE: europe-west9-docker.pkg.dev/prod-9qqhpm/banking-portal/banking-portal-demo
+  HAS_CORTEX_KEY: ${{ secrets.CORTEX_API_KEY != '' }}
 
 jobs:
   build:
@@ -26,9 +27,7 @@ jobs:
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
 
       - name: Install Cortex CLI
-        if: ${{ env.CORTEX_API_KEY != '' }}
-        env:
-          CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
+        if: env.HAS_CORTEX_KEY == 'true'
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew tap paloaltonetworks/cortexcli
@@ -36,7 +35,7 @@ jobs:
           echo "$(brew --prefix)/bin" >> $GITHUB_PATH
 
       - name: Cortex image scan (soft fail)
-        if: ${{ env.CORTEX_API_KEY != '' }}
+        if: env.HAS_CORTEX_KEY == 'true'
         env:
           CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
           CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
