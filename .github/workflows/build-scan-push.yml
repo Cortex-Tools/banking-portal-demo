@@ -26,6 +26,13 @@ jobs:
             --label org.opencontainers.image.revision=${{ github.sha }} \
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
 
+      - name: Set up Java (required by the Cortex CLI CWP scanner)
+        if: env.HAS_CORTEX_KEY == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Install Cortex CLI
         if: env.HAS_CORTEX_KEY == 'true'
         continue-on-error: true
