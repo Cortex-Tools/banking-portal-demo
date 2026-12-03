@@ -13,6 +13,10 @@ permissions:
 # projects are short-lived): GCP_PROJECT_ID, GCP_PROJECT_NUMBER, GCP_REGION.
 env:
   IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/banking-portal/banking-portal-demo
+  CORTEX_API_URL: ${{ secrets.CORTEX_API_BASE_URL }}
+  CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
+  CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
+  CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
   HAS_CORTEX_KEY: ${{ secrets.CORTEX_API_KEY != '' }}
 
 jobs:
@@ -21,6 +25,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # ── Cortex CLI (downloaded from the tenant; registers this pipeline as GITHUB_ACTIONS) ──
+      - name: Download Cortex CLI
+        if: env.HAS_CORTEX_KEY == 'true'
+        continue-on-error: true
+        run: |
+          url=$(curl -s "${CORTEX_API_URL}/public_api/v1/unified-cli/releases/download-link?os=linux&architecture=amd64" \
+            -H "x-xdr-auth-id: ${CORTEX_API_KEY_ID}" -H "Authorization: ${CORTEX_API_KEY}" | jq -r ".signed_url")
+          curl -s -o cortexcli "$url" && chmod +x cortexcli && ./cortexcli --version
+          sudo apt-get update -qq && sudo apt-get install -y -qq libhyperscan5   # needed by the image scanner
+
+      - name: Cortex code scan (SCA, IaC, secrets)
+        if: env.HAS_CORTEX_KEY == 'true'
+        continue-on-error: true
+        run: |
+          ./cortexcli --api-base-url "${CORTEX_API_URL}" --api-key "${CORTEX_API_KEY}" --api-key-id "${CORTEX_API_KEY_ID}" \
+            code scan \
+            --directory "${{ github.workspace }}" \
+            --repo-id "${{ github.repository }}" \
+            --branch "${{ github.ref_name }}" \
+            --source "GITHUB_ACTIONS" \
+            --repo-url "${{ github.server_url }}/${{ github.repository }}"
+
       - name: Build image
         run: |
           docker build \
@@ -28,28 +59,15 @@ jobs:
             --label org.opencontainers.image.revision=${{ github.sha }} \
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
 
-      - name: Install Hyperscan (libhs.so.5, required by the Cortex CLI image scanner)
-        if: env.HAS_CORTEX_KEY == 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libhyperscan5
-
-      - name: Install Cortex CLI
+      - name: Cortex image scan (linked to this pipeline run)
         if: env.HAS_CORTEX_KEY == 'true'
         continue-on-error: true
         run: |
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          brew tap paloaltonetworks/cortexcli
-          brew trust paloaltonetworks/cortexcli   # official Palo Alto Networks tap
-          brew install cortexcli
-          echo "$(brew --prefix)/bin" >> $GITHUB_PATH
-
-      - name: Cortex image scan (soft fail)
-        if: env.HAS_CORTEX_KEY == 'true'
-        continue-on-error: true
-        env:
-          CORTEX_API_BASE_URL: ${{ secrets.CORTEX_API_BASE_URL }}
-          CORTEX_API_KEY_ID: ${{ secrets.CORTEX_API_KEY_ID }}
-          CORTEX_API_KEY: ${{ secrets.CORTEX_API_KEY }}
-        run: cortexcli image scan $IMAGE:${{ github.sha }} --timeout 300
+          ./cortexcli --api-base-url "${CORTEX_API_URL}" --api-key "${CORTEX_API_KEY}" --api-key-id "${CORTEX_API_KEY_ID}" \
+            image scan $IMAGE:${{ github.sha }} --timeout 300 \
+            --ci-pipeline-id "${{ github.repository }}/${{ github.workflow }}" \
+            --ci-build-id "${{ github.run_id }}" \
+            --ci-job-name "${{ github.job }}"
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
