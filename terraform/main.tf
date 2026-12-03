@@ -112,6 +112,8 @@ resource "google_compute_instance" "vm" {
   zone         = var.zone
   machine_type = var.machine_type
   tags         = ["${var.name}-web"]
+
+  allow_stopping_for_update = true
   labels = merge(local.common, {
     env       = "production"
     yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c03"
