@@ -9,8 +9,10 @@ permissions:
   contents: read
   id-token: write   # keyless auth to GCP (Workload Identity Federation)
 
+# Project-specific values are repository variables, set by tools/rebuild (lab GCP
+# projects are short-lived): GCP_PROJECT_ID, GCP_PROJECT_NUMBER, GCP_REGION.
 env:
-  IMAGE: europe-west9-docker.pkg.dev/prod-9qqhpm/banking-portal/banking-portal-demo
+  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/banking-portal/banking-portal-demo
   HAS_CORTEX_KEY: ${{ secrets.CORTEX_API_KEY != '' }}
 
 jobs:
@@ -52,11 +54,11 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: projects/234882884042/locations/global/workloadIdentityPools/github/providers/cortex-tools
-          service_account: bpd-ci-pusher@prod-9qqhpm.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/banking-portal-github/providers/github-repo
+          service_account: banking-portal-ci-pusher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
 
       - name: Push to Artifact Registry
         run: |
-          gcloud auth configure-docker europe-west9-docker.pkg.dev --quiet
+          gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
