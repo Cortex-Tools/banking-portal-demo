@@ -60,7 +60,7 @@ jobs:
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
 
-      - name: Cortex image scan (after push: same digest as the registry and the runtime)
+      - name: Cortex image scan (after push, same digest as registry and runtime)
         if: env.HAS_CORTEX_KEY == 'true'
         continue-on-error: true
         run: |
