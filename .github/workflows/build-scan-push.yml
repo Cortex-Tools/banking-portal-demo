@@ -48,16 +48,6 @@ jobs:
             --label org.opencontainers.image.revision=${{ github.sha }} \
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
 
-      - name: Cortex image scan (linked to this pipeline run)
-        if: env.HAS_CORTEX_KEY == 'true'
-        continue-on-error: true
-        run: |
-          ./cortexcli --api-base-url "${CORTEX_API_URL}" --api-key "${CORTEX_API_KEY}" --api-key-id "${CORTEX_API_KEY_ID}" \
-            image scan $IMAGE:${{ github.sha }} --timeout 300 \
-            --ci-pipeline-id "${{ github.repository }}/${{ github.workflow }}" \
-            --ci-build-id "${{ github.run_id }}" \
-            --ci-job-name "${{ github.job }}"
-
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -69,3 +59,14 @@ jobs:
           gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
+
+      - name: Cortex image scan (after push: same digest as the registry and the runtime)
+        if: env.HAS_CORTEX_KEY == 'true'
+        continue-on-error: true
+        run: |
+          echo "Registry digest: $(docker inspect -f '{{index .RepoDigests 0}}' $IMAGE:${{ github.sha }})"
+          ./cortexcli --api-base-url "${CORTEX_API_URL}" --api-key "${CORTEX_API_KEY}" --api-key-id "${CORTEX_API_KEY_ID}" \
+            image scan $IMAGE:${{ github.sha }} --timeout 300 \
+            --ci-pipeline-id "${{ github.repository }}/${{ github.workflow }}" \
+            --ci-build-id "${{ github.run_id }}" \
+            --ci-job-name "${{ github.job }}"
