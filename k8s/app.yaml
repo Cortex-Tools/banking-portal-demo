@@ -1,0 +1,42 @@
+# Online Banking Portal on GKE. IMAGE is replaced by the Deploy to GKE workflow with
+# the exact commit-tagged image built by the pipeline (Cortex links registry ->
+# runtime by manifest digest, which Kubernetes reports for running containers).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: banking-portal
+  labels: { app: banking-portal }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: banking-portal
+  namespace: banking-portal
+  labels: { app: banking-portal, env: production }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: banking-portal }
+  template:
+    metadata:
+      labels: { app: banking-portal, env: production }
+    spec:
+      containers:
+        - name: banking-portal
+          image: IMAGE
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: banking-portal
+  namespace: banking-portal
+spec:
+  type: LoadBalancer   # intentionally internet-exposed (demo)
+  selector: { app: banking-portal }
+  ports: [{ port: 80, targetPort: 8080 }]

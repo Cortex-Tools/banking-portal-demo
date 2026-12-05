@@ -1,0 +1,39 @@
+name: Deploy to GKE
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag (commit SHA) to deploy
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/banking-portal-github/providers/github-repo
+          service_account: banking-portal-ci-pusher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: banking-portal-gke
+          location: ${{ vars.GCP_REGION }}-a
+
+      - name: Deploy
+        run: |
+          IMAGE=${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/banking-portal/banking-portal-demo:${{ inputs.image_tag }}
+          sed "s#image: IMAGE#image: ${IMAGE}#" k8s/app.yaml | kubectl apply -f -
+          kubectl -n banking-portal rollout status deployment/banking-portal --timeout=300s
+          kubectl -n banking-portal get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].imageID}{"\n"}{end}'
+          for i in $(seq 1 30); do ip=$(kubectl -n banking-portal get svc banking-portal -o jsonpath='{.status.loadBalancer.ingress[0].ip}'); [ -n "$ip" ] && break; sleep 10; done
+          echo "App URL: http://$ip"
