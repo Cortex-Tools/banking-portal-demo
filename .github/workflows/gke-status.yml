@@ -1,0 +1,29 @@
+name: GKE status (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/banking-portal-github/providers/github-repo
+          service_account: banking-portal-ci-pusher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: banking-portal-gke
+          location: ${{ vars.GCP_REGION }}-a
+      - name: Status
+        run: |
+          kubectl get nodes -o wide
+          kubectl top nodes 2>/dev/null || true
+          kubectl get pods -A -o wide
+          kubectl -n cortex-xdr describe pods | sed -n '/Events:/,$p' | tail -25
+          kubectl describe nodes | sed -n '/Allocated resources:/,/Events:/p'
+          kubectl -n banking-portal get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].imageID}{"\n"}{end}'
