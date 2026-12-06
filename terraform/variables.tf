@@ -29,3 +29,9 @@ variable "machine_type" {
   type    = string
   default = "e2-medium"
 }
+
+variable "gke_machine_type" {
+  description = "GKE node size (the Cortex container agent needs CPU headroom next to GKE system pods)."
+  type        = string
+  default     = "e2-standard-2"
+}
