@@ -43,7 +43,7 @@ resource "google_container_node_pool" "nodes" {
 # The CI service account deploys the application to the cluster (GitHub Actions CD).
 resource "google_project_iam_member" "ci_gke_deployer" {
   project = var.project_id
-  role    = "roles/container.developer"
+  role    = "roles/container.admin" # installs the Cortex agent (cluster roles) and deploys the app
   member  = "serviceAccount:${google_service_account.ci_pusher.email}"
 }
 
