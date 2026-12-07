@@ -13,7 +13,7 @@ resource "google_container_cluster" "gke" {
   deletion_protection      = false
   release_channel { channel = "STABLE" }
   ip_allocation_policy {}
-  resource_labels = merge(local.common, {
+  resource_labels = merge(local.common, local.git, { git_file = "terraform_gke_tf",
     env       = "production"
     yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c04"
   })
@@ -38,7 +38,7 @@ resource "google_container_node_pool" "nodes" {
     service_account = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"
     oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
     labels          = { app = "banking-portal", env = "production" }
-    resource_labels = merge(local.common, { env = "production", yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c05" })
+    resource_labels = merge(local.common, local.git, { git_file = "terraform_gke_tf", env = "production", yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c05" })
     tags            = ["${var.name}-gke-node"]
   }
 }

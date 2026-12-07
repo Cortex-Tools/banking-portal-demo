@@ -8,6 +8,17 @@ locals {
   image   = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}/banking-portal-demo:latest"
   pool_id = "${var.name}-github"
   common  = { app = "banking-portal", purpose = "cortex-demo", managed_by = "terraform" }
+
+  # Yor git tags (yor tag --tag-groups git): who last changed the code that
+  # created the resource, in which repo/file. GCP label values are lowercase.
+  git = {
+    git_org              = "cortex-tools"
+    git_repo             = "banking-portal-demo"
+    git_modifiers        = "abdelhoum"
+    git_last_modified_by = "ahoumair_paloaltonetworks_com"
+    git_last_modified_at = "2026-12-08_10_00_00"
+    git_commit           = "2740489c"
+  }
 }
 
 resource "google_project_service" "apis" {
@@ -22,7 +33,9 @@ resource "google_artifact_registry_repository" "images" {
   repository_id = var.name
   format        = "DOCKER"
   description   = "Banking portal demo images (Cortex demo)"
-  labels = merge(local.common, {
+  labels = merge(local.common, local.git, {
+    git_file  = "terraform_main_tf"
+    yor_name  = "images"
     yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c01"
   })
   depends_on = [google_project_service.apis]
@@ -95,7 +108,9 @@ resource "google_compute_firewall" "http" {
 resource "google_compute_address" "ip" {
   name   = "${var.name}-ip"
   region = var.region
-  labels = merge(local.common, {
+  labels = merge(local.common, local.git, {
+    git_file  = "terraform_main_tf"
+    yor_name  = "ip"
     yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c02"
   })
 }
@@ -114,8 +129,10 @@ resource "google_compute_instance" "vm" {
   tags         = ["${var.name}-web"]
 
   allow_stopping_for_update = true
-  labels = merge(local.common, {
+  labels = merge(local.common, local.git, {
     env       = "production"
+    git_file  = "terraform_main_tf"
+    yor_name  = "vm"
     yor_trace = "0d4c3f2e-6b1a-4b7e-9c2d-1f0e8a7b6c03"
   })
 
@@ -132,13 +149,14 @@ resource "google_compute_instance" "vm" {
   }
 
   service_account {
-    email  = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"
-    scopes = ["https://www.googleapis.com/auth/devstorage.read_only", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring.write"]
+    # Demo weakness: over-privileged identity (editor + storage.admin), full API scope.
+    email  = google_service_account.app.email
+    scopes = ["https://www.googleapis.com/auth/cloud-platform"]
   }
 
   metadata = {
     startup-script = templatefile("${path.module}/../deploy/startup.sh.tftpl", { image = local.image, registry = "${var.region}-docker.pkg.dev" })
   }
 
-  depends_on = [google_artifact_registry_repository_iam_member.vm_reader]
+  depends_on = [google_artifact_registry_repository_iam_member.vm_reader, google_project_iam_member.app_editor]
 }
