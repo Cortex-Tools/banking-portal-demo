@@ -30,7 +30,10 @@ resource "google_container_node_pool" "nodes" {
     auto_upgrade = true
   }
   node_config {
-    machine_type    = var.gke_machine_type
+    machine_type = var.gke_machine_type
+    # Ubuntu + containerd: standard containerd layout that Cortex agentless scanning maps to
+    # runtime images by manifest digest (COS nodes: app packages were attributed to the host only).
+    image_type      = "UBUNTU_CONTAINERD"
     disk_size_gb    = 30
     service_account = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"
     oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
